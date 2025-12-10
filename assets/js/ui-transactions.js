@@ -629,19 +629,21 @@ const reconcileInvestmentLink = async (prevTx, nextTx) => {
 };
 const applyQuickFilter = (key) => {
   const now = new Date();
-  const currentMonth = now.toISOString().slice(0, 7);
-  const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonth = lastMonthDate.toISOString().slice(0, 7);
+  const formatISO = (date) => date.toISOString().slice(0, 10);
+  const startOfMonth = (year, monthIndex) => formatISO(new Date(year, monthIndex, 1));
+  const endOfMonth = (year, monthIndex) => formatISO(new Date(year, monthIndex + 1, 0));
 
   if (key === 'month') {
-    state.filters.from = `${currentMonth}-01`;
-    state.filters.to = '';
+    state.filters.from = startOfMonth(now.getFullYear(), now.getMonth());
+    state.filters.to = endOfMonth(now.getFullYear(), now.getMonth());
   } else if (key === 'last') {
-    state.filters.from = `${lastMonth}-01`;
-    state.filters.to = '';
+    const year = now.getFullYear();
+    const month = now.getMonth() - 1;
+    state.filters.from = startOfMonth(year, month);
+    state.filters.to = endOfMonth(year, month);
   } else if (key === 'ytd') {
     state.filters.from = `${now.getFullYear()}-01-01`;
-    state.filters.to = '';
+    state.filters.to = formatISO(now);
   } else if (key === 'clear') {
     state.filters = { ...state.filters, from: '', to: '', category: 'all', type: 'all' };
     const cat = document.querySelector(selectors.filterCategory);
@@ -649,6 +651,7 @@ const applyQuickFilter = (key) => {
     if (cat) cat.value = 'all';
     if (type) type.value = 'all';
   }
+
   const fromInput = document.querySelector(selectors.filterFrom);
   const toInput = document.querySelector(selectors.filterTo);
   if (fromInput) fromInput.value = state.filters.from;
