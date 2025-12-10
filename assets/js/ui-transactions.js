@@ -7,7 +7,7 @@ import {
   removeTxContribution,
   listInvestments,
 } from './storage.js';
-import { formatBRL, todayISO } from './utils.js';
+import { formatBRL, todayISO, formatMonthLabel } from './utils.js';
 
 const selectors = {
   form: '#tx-form',
