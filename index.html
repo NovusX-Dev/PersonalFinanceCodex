@@ -1,0 +1,549 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Moe Budget HUD</title>
+  <link rel="stylesheet" href="assets/css/reset.css" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <div class="brand__mark">MB</div>
+        <div class="brand__text">
+          <span class="brand__title">Moe Budget HUD</span>
+          <span class="brand__subtitle">Local-only finance control room</span>
+        </div>
+      </div>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="#dashboard" data-section="dashboard" class="top-nav__link" aria-current="page">Dashboard</a>
+        <a href="#transactions" data-section="transactions" class="top-nav__link">Transactions</a>
+        <a href="#budget" data-section="budget" class="top-nav__link">Budget</a>
+        <a href="#investments" data-section="investments" class="top-nav__link">Investments</a>
+        <a href="#reports" data-section="reports" class="top-nav__link">Reports</a>
+        <a href="#settings" data-section="settings" class="top-nav__link">Settings</a>
+      </nav>
+      <div class="hud-actions">
+        <span class="badge badge--small" id="backup-badge" aria-live="polite">Backup: n/a</span>
+        <a class="hud-button" href="#settings">Settings</a>
+        <a class="hud-button hud-button--accent" href="#transactions">Add Entry</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="section is-active" id="dashboard">
+        <section class="hero">
+          <div class="badge">HUD Ready - Local Only</div>
+          <h1 class="hero__title">Command your finances like a game world.</h1>
+          <p class="hero__subtitle">
+            A local-only HUD for income, expenses, budgeting, and investments. Built with a gamified
+            mindset—XP bars, neon highlights, and modular panels ready for your data.
+          </p>
+        </section>
+
+        <h2 class="section-title">Dashboard</h2>
+        <div class="grid grid--panels">
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Monthly Income</div>
+              <div class="panel__meta">BRL</div>
+            </div>
+            <div class="stat">
+              <span class="stat__label" id="dash-income-label">This month</span>
+              <span class="stat__value" id="dash-income">R$ 0,00</span>
+              <span class="stat__tag" id="dash-income-tag">Awaiting data</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Monthly Expenses</div>
+              <div class="panel__meta">BRL</div>
+            </div>
+            <div class="stat">
+              <span class="stat__label" id="dash-expense-label">This month</span>
+              <span class="stat__value" id="dash-expense">R$ 0,00</span>
+              <span class="stat__tag" id="dash-expense-tag" style="color: var(--danger); border-color: rgba(255, 92, 141, 0.4); background: rgba(255, 92, 141, 0.12);">No data</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Net Difference</div>
+              <div class="panel__meta">BRL</div>
+            </div>
+            <div class="stat">
+              <span class="stat__label">Income - Expenses</span>
+              <span class="stat__value" id="dash-net">R$ 0,00</span>
+              <div class="xp-bar">
+                <div class="xp-bar__fill" id="dash-net-fill"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Financial Level</div>
+              <div class="panel__meta">XP</div>
+            </div>
+            <div class="stat">
+              <span class="stat__label" id="dash-level-label">Current Tier</span>
+              <span class="stat__value" id="dash-level">Level 1 - Rookie Planner</span>
+              <div class="xp-bar">
+                <div class="xp-bar__fill" id="dash-xp-fill" style="width: 18%"></div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="grid grid--panels" style="margin-top:1rem;">
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Income vs Expenses</div>
+              <div class="panel__meta">Last 6 months</div>
+            </div>
+            <canvas id="chart-income-expense" height="220"></canvas>
+          </article>
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Expense Breakdown</div>
+              <div class="panel__meta">Current month</div>
+            </div>
+            <canvas id="chart-expense-breakdown" height="220"></canvas>
+          </article>
+          <div id="chart-live" class="sr-only" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="section" id="transactions">
+        <h2 class="section-title">Transactions <span>(income - expenses)</span></h2>
+        <div class="panel">
+          <div class="panel__header">
+            <div class="panel__title">Ledger</div>
+            <div class="panel__meta">Add - filter - totals</div>
+          </div>
+
+          <form id="tx-form" class="tx-form">
+            <div class="tx-form__row">
+              <label>
+                <span class="label-inline">
+                  <span>Type</span>
+                  <span class="info-icon" data-tooltip="Use for investment contributions/withdrawals; positions live in Investments." aria-label="Investment cashflow info">i</span>
+                </span>
+                <select id="tx-type" required>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                  <option value="investment">Investment cashflow</option>
+                </select>
+              </label>
+              <label>
+                Category
+                <select id="tx-category" required></select>
+              </label>
+              <label id="tx-position-wrap" class="tx-position">
+                <span class="label-inline">
+                  <span>Position (for investment cashflow)</span>
+                  <span class="info-icon" data-tooltip="Optional: link this cashflow to an investment position so contributions log under it." aria-label="Investment position info">i</span>
+                </span>
+                <select id="tx-position">
+                  <option value="">Unlinked</option>
+                </select>
+              </label>
+              <label>
+                Sub-category
+                <select id="tx-subcategory"></select>
+              </label>
+              <label>
+                Amount (BRL)
+                <input id="tx-amount" type="number" min="0" step="0.01" placeholder="0.00" required />
+              </label>
+              <label>
+                Date
+                <input id="tx-date" type="date" required />
+              </label>
+            </div>
+            <label class="tx-form__notes">
+              Notes
+              <textarea id="tx-notes" rows="2" placeholder="Optional notes..."></textarea>
+            </label>
+            <div id="tx-error" class="form-error" role="alert" aria-live="polite" style="display:none;"></div>
+            <div class="tx-form__actions">
+              <button id="tx-submit" type="submit" class="hud-button hud-button--accent">Add Transaction</button>
+            </div>
+          </form>
+
+          <form id="tx-filter-form" class="tx-filter">
+            <div class="tx-filter__group">
+              <label>
+                Type
+                <select id="tx-filter-type">
+                  <option value="all">All</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                  <option value="investment">Investment cashflow</option>
+                </select>
+              </label>
+              <label>
+                Category
+                <select id="tx-filter-category">
+                  <option value="all">All</option>
+                </select>
+              </label>
+              <label>
+                From
+                <input id="tx-filter-from" type="date" />
+              </label>
+              <label>
+                To
+                <input id="tx-filter-to" type="date" />
+              </label>
+              <label>
+                Sort
+                <select id="tx-sort">
+                  <option value="date-desc">Date (newest)</option>
+                  <option value="date-asc">Date (oldest)</option>
+                  <option value="amount-desc">Amount (high)</option>
+                  <option value="amount-asc">Amount (low)</option>
+                  <option value="type">Type</option>
+                </select>
+              </label>
+              <div class="tx-quick">
+                <button type="button" class="chip" data-quick="month">This month</button>
+                <button type="button" class="chip" data-quick="last">Last month</button>
+                <button type="button" class="chip" data-quick="ytd">YTD</button>
+                <button type="button" class="chip" data-quick="clear">Clear</button>
+                <button type="button" class="chip chip--ghost" id="tx-jump-latest">Jump to latest</button>
+              </div>
+            </div>
+            <div class="tx-filter__totals">
+              <div>
+                <p class="stat__label">Income</p>
+                <p class="stat__value" id="tx-total-income">R$ 0,00</p>
+              </div>
+              <div>
+                <p class="stat__label">Expenses</p>
+                <p class="stat__value" id="tx-total-expense">R$ 0,00</p>
+              </div>
+              <div>
+                <p class="stat__label">Net</p>
+                <p class="stat__value" id="tx-total-net">R$ 0,00</p>
+              </div>
+            </div>
+          </form>
+
+            <div id="tx-empty" class="tx-empty placeholder">
+              No transactions yet. Add income or expense to populate your ledger.
+            </div>
+            <div id="tx-month-anchors" class="chip-group"></div>
+            <div id="tx-list" class="tx-list"></div>
+            <div class="list-actions">
+              <button type="button" id="tx-load-more" class="hud-button hud-button--ghost">Load older</button>
+            </div>
+          </div>
+        </section>
+
+      <section class="section" id="budget">
+        <h2 class="section-title">Budget <span>(planned vs. actual)</span></h2>
+        <div class="panel">
+          <div class="panel__header">
+            <div class="panel__title">Budget Matrix</div>
+            <div class="panel__meta">Plan vs. spend per category</div>
+          </div>
+          <form id="budget-form" class="budget-form">
+            <div class="budget-form__row">
+              <label>
+                Period (month)
+                <input id="budget-period" type="month" required />
+              </label>
+              <label>
+                Category
+                <select id="budget-category" required></select>
+              </label>
+              <label>
+                Planned (BRL)
+                <input id="budget-amount" type="number" min="0" step="0.01" placeholder="0.00" required />
+              </label>
+              <button id="budget-submit" type="submit" class="hud-button hud-button--accent budget-form__submit">
+                Add Budget
+              </button>
+            </div>
+            <div id="budget-error" class="form-error" role="alert" aria-live="polite" style="display:none;"></div>
+          </form>
+
+          <div class="budget-totals">
+            <div>
+              <p class="stat__label">Total Planned</p>
+              <p class="stat__value" id="budget-total-planned">R$ 0,00</p>
+            </div>
+            <div>
+              <p class="stat__label">Total Actual</p>
+              <p class="stat__value" id="budget-total-actual">R$ 0,00</p>
+            </div>
+            <div>
+              <p class="stat__label">Delta</p>
+              <p class="stat__value" id="budget-total-delta">R$ 0,00</p>
+            </div>
+          </div>
+
+            <div id="budget-empty" class="budget-empty placeholder">
+              No budget rules yet. Add a category cap for this month to track overspend signals.
+            </div>
+            <div id="budget-list" class="budget-list"></div>
+            <div class="list-actions">
+              <button type="button" id="budget-load-more" class="hud-button hud-button--ghost">Load older</button>
+            </div>
+          </div>
+        </section>
+
+      <section class="section" id="investments">
+        <h2 class="section-title">Investments</h2>
+        <div class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Positions</div>
+              <div class="panel__meta">Manual values - local only</div>
+            </div>
+            <div class="tx-quick" style="margin:0 0 0.5rem 0;">
+              <label style="display:flex;align-items:center;gap:0.35rem;">
+                Sort
+                <select id="inv-sort">
+                  <option value="date-desc">Newest</option>
+                  <option value="value-desc">Value (high)</option>
+                  <option value="value-asc">Value (low)</option>
+                  <option value="type">Type</option>
+                </select>
+              </label>
+            </div>
+            <form id="inv-form" class="inv-form">
+              <div class="inv-form__row">
+                <label>
+                  Name
+                  <input id="inv-name" type="text" placeholder="e.g. BOVA11" required />
+                </label>
+                <label>
+                  Type
+                  <select id="inv-type"></select>
+                </label>
+                <label>
+                  Contribution (BRL)
+                  <input id="inv-contribution" type="number" min="0" step="0.01" placeholder="0.00" />
+                </label>
+              <label>
+                Contribution Date
+                <input id="inv-contribution-date" type="date" />
+              </label>
+              <label>
+                Current Value (BRL)
+                <input id="inv-current-value" type="number" min="0" step="0.01" placeholder="0.00" />
+              </label>
+              <button id="inv-submit" type="submit" class="hud-button hud-button--accent inv-form__submit">
+                Add Position
+              </button>
+            </div>
+            <div id="inv-error" class="form-error" role="alert" aria-live="polite" style="display:none;"></div>
+          </form>
+
+          <div class="inv-totals">
+            <div>
+              <p class="stat__label">Total Contributions</p>
+              <p class="stat__value" id="inv-total-contribution">R$ 0,00</p>
+            </div>
+            <div>
+              <p class="stat__label">Total Current Value</p>
+              <p class="stat__value" id="inv-total-current">R$ 0,00</p>
+            </div>
+            <div>
+              <p class="stat__label">Portfolio delta</p>
+              <p class="stat__value" id="inv-total-delta">R$ 0,00</p>
+            </div>
+          </div>
+
+          <div class="inv-breakdown" id="inv-breakdown"></div>
+
+          <div id="inv-empty" class="inv-empty placeholder">
+            No positions yet. Add a position with contribution/current value to start tracking deltas.
+          </div>
+          <div id="inv-list" class="inv-list"></div>
+          <div class="list-actions">
+            <button type="button" id="inv-load-more" class="hud-button hud-button--ghost">Load older</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="reports">
+        <h2 class="section-title">Reports &amp; Forecasts</h2>
+        <div class="panel">
+          <div class="panel__header">
+            <div class="panel__title">Insights</div>
+            <div class="panel__meta">Print-friendly - local</div>
+          </div>
+          <div class="report-actions print-hide">
+            <button class="hud-button" id="report-print">Print / Save PDF</button>
+            <button class="hud-button" id="report-export">Export CSV</button>
+            <span class="pill">Local data only - CSV generated in-browser</span>
+          </div>
+          <div id="report-live" class="sr-only" aria-live="polite"></div>
+
+          <h3 class="section-subtitle">Monthly Overview</h3>
+          <div id="report-monthly"></div>
+
+          <h3 class="section-subtitle">Expense Breakdown (current month)</h3>
+          <div id="report-category"></div>
+
+          <h3 class="section-subtitle">Investment Summary</h3>
+          <div id="report-investments"></div>
+
+          <h3 class="section-subtitle">Forecast (next 3 months)</h3>
+          <ul id="forecast-list" class="forecast-list"></ul>
+        </div>
+      </section>
+
+      <section class="section" id="settings">
+        <h2 class="section-title">Settings</h2>
+        <div class="grid grid--panels">
+          <article class="panel" id="settings-panel">
+            <div class="panel__header">
+              <div class="panel__title">Preferences</div>
+              <div class="panel__meta">Currency • Week • XP</div>
+            </div>
+            <form id="settings-form" class="settings-form">
+              <label>
+                Base Currency
+                <select id="settings-currency" aria-label="Base currency">
+                  <option value="BRL">BRL</option>
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                  <option value="GBP">GBP</option>
+                </select>
+              </label>
+              <label>
+                Start of Week
+                <select id="settings-week" aria-label="Preferred start of week">
+                  <option value="0">Sunday</option>
+                  <option value="1">Monday</option>
+                </select>
+              </label>
+              <label>
+                Chart Smoothing
+                <input id="settings-smooth" type="checkbox" aria-label="Enable chart smoothing" checked />
+              </label>
+              <label>
+                XP Thresholds (comma separated)
+                <input id="settings-xp" type="text" placeholder="0, 5000, 20000, 50000" aria-label="XP thresholds comma separated" />
+              </label>
+              <p class="form-hint">Used for dashboard XP bar; values in selected currency.</p>
+              <div id="settings-error" class="form-error" role="alert" aria-live="polite" style="display:none;"></div>
+              <div class="settings-actions">
+                <button type="submit" class="hud-button">Save Settings</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel" id="settings-categories">
+            <div class="panel__header">
+              <div class="panel__title">Categories</div>
+              <div class="panel__meta">Categories and subcategories</div>
+            </div>
+            <form id="settings-cat-form" class="settings-form">
+              <label>
+                Category name
+                <input id="settings-cat-name" type="text" placeholder="e.g. Housing" aria-label="New category name" />
+              </label>
+              <label>
+                Tags (comma separated, optional)
+                <input id="settings-cat-tags" type="text" placeholder="fixed, recurring" aria-label="Category tags" />
+              </label>
+              <div class="settings-actions">
+                <button type="submit" class="hud-button">Add Category</button>
+              </div>
+            </form>
+            <form id="settings-sub-form" class="settings-form">
+              <label>
+                Category
+                <select id="settings-sub-category" aria-label="Select category for subcategory"></select>
+              </label>
+              <label>
+                Subcategory name
+                <input id="settings-sub-name" type="text" placeholder="e.g. Rent" aria-label="New subcategory name" />
+              </label>
+              <div class="settings-actions">
+                <button type="submit" class="hud-button">Add Subcategory</button>
+              </div>
+            </form>
+            <div id="settings-cat-list" class="cat-list" aria-live="polite"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel__header">
+              <div class="panel__title">Backups (local)</div>
+              <div class="panel__meta">Local persistence</div>
+            </div>
+            <div class="backup-actions">
+              <button class="hud-button" id="backup-export">Export JSON</button>
+              <button class="hud-button" id="backup-import">Import JSON</button>
+              <button class="hud-button" id="backup-bind">Bind Local File</button>
+              <button class="hud-button" id="backup-save-bound">Save to Bound File</button>
+              <button class="hud-button" id="backup-force">Force Backup Now</button>
+              <button class="hud-button" id="backup-run-auto">Run Auto-Backup Now</button>
+            </div>
+            <p id="backup-status" class="form-hint" aria-live="polite"></p>
+            <p id="backup-last" class="form-hint" aria-live="polite"></p>
+          </article>
+
+            <article class="panel">
+              <div class="panel__header">
+                <div class="panel__title">Keyboard Shortcuts</div>
+                <div class="panel__meta">Customizable</div>
+              </div>
+            <p class="form-hint">
+              Default: Alt+N (new transaction), Alt+E (focus first edit), Alt+P (print), Alt+X (export CSV).
+            </p>
+            <form id="shortcut-form" class="settings-form">
+              <label>
+                Add transaction shortcut
+                <input id="shortcut-add" type="text" value="Alt+N" aria-label="Add transaction shortcut" />
+              </label>
+              <label>
+                Focus edit shortcut
+                <input id="shortcut-edit" type="text" value="Alt+E" aria-label="Focus edit shortcut" />
+              </label>
+              <label>
+                Print shortcut
+                <input id="shortcut-print" type="text" value="Alt+P" aria-label="Print shortcut" />
+              </label>
+              <label>
+                Export shortcut
+                <input id="shortcut-export" type="text" value="Alt+X" aria-label="Export shortcut" />
+              </label>
+              <div class="settings-actions">
+                <button type="submit" class="hud-button">Save Shortcuts</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel" id="settings-invtypes">
+            <div class="panel__header">
+              <div class="panel__title">Investment Types</div>
+              <div class="panel__meta">Custom list</div>
+            </div>
+            <form id="settings-invtype-form" class="settings-form">
+              <label>
+                Type name
+                <input id="settings-invtype-name" type="text" placeholder="e.g. Real Estate" aria-label="New investment type" />
+              </label>
+              <div class="settings-actions">
+                <button type="submit" class="hud-button">Add Type</button>
+              </div>
+            </form>
+            <div id="settings-invtype-list" class="cat-list" aria-live="polite"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
